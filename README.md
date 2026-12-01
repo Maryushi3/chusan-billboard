@@ -11,6 +11,8 @@ already streams out of the game and draws it as a 10 × 11 LED grid.
 
 Not affiliated with SEGA. You need your own working chusan setup with segatools.
 
+The code was written with an LLM (Claude).
+
 ## Setup
 
 ### 1. segatools
@@ -257,3 +259,7 @@ rendered frame about once a second).
 
 A recording is a series of packets: float64 little-endian Unix time, uint16 little-endian
 length, then the packet (`board`, RGB bytes).
+
+## License
+
+[Unlicense](LICENSE): public domain, do whatever you like with it.
