@@ -9,7 +9,11 @@ already streams out of the game and draws it as a 10 × 11 LED grid.
 - Low impact: runs below normal priority and only redraws when the LEDs change
 - Presets for a cab-like look, plus live tuning
 
-Not affiliated with SEGA. You need your own working chusan setup with segatools.
+There's also **`towers.exe`**, a second viewer that shows the same LEDs as a field of
+glowing towers in a dark blue void, inspired by the PS2 boot screen, with a CRT and
+composite-video look. See [towers.exe](#towersexe).
+
+Not affiliated with SEGA or Sony. You need your own working chusan setup with segatools.
 
 The code was written with an LLM (Claude).
 
@@ -158,6 +162,83 @@ The defaults match the cab and normally don't need changing.
 | `-udp HOST:PORT` | also send every frame as a UDP datagram, e.g. to the macOS preview |
 | `-nohotkeys` | don't react to 7 8 9 0 outside the window |
 
+## towers.exe
+
+The same billboard LEDs as a field of square towers seen from above, in a dark blue haze
+with floating lights, inspired by the PS2 boot screen. Each LED is a 2 × 2 patch of towers
+in the middle of the field; lit towers glow in their LED's colour and rise, and the picture
+radiates out over the towers around it. The camera drifts slowly (or stays still, for
+readability). It's drawn through a composite-video and CRT simulation: colour bleed,
+ringing, dot crawl, noise, phosphor persistence, halation, convergence error, interlace,
+scanlines and an aperture grille.
+
+It uses the same segatools setup as `billboard.exe` (run one or the other). Put
+`towers.exe` in the game's `bin` folder and start it from `launch.bat` the same way:
+
+```bat
+start "" towers.exe
+...
+taskkill /f /im towers.exe > nul 2>&1
+```
+
+The screen stays black while the game loads. With the first LEDs that aren't all dark the
+boot animation plays (towers rising out of the haze) and blends into the live picture;
+when the game closes it fades back to black.
+
+It needs a GPU with OpenGL 2.1 (any from the last ~15 years). Drawing is on the GPU and the
+CPU only builds the scene, so it can run at 60 fps next to the game. Like `billboard.exe`
+it runs below normal priority and never takes focus. Close it by double-clicking it.
+
+### Menu and keys
+
+These work everywhere, also while the game has focus. They're polled with
+`GetAsyncKeyState`, so they still reach the game and every other app. `-nohotkeys` turns
+them off (in `-window` mode the menu keys then work while the window has focus).
+
+| Key | |
+|---|---|
+| `Enter` | open the menu / accept |
+| arrows | up / down: move, left / right: change the value |
+| `Right Shift` | back (closes the menu at the top) |
+| `0` | drift / static camera |
+| `9` | low-res / native resolution |
+| `8` | the whole CRT and composite look on / off |
+
+The menu has the camera, resolution and upscaling, every CRT and composite effect
+(off / low / medium / high), and the look of the towers and lights. Changes are saved to
+`towers.ini` next to `towers.exe` when the menu closes (and on the `0` `9` `8` keys) and
+loaded at the next start. Options on the command line override them.
+
+### Options
+
+`towers.exe -help` lists them. Started without options from Explorer it shows the help
+first; from `launch.bat` it starts right away.
+
+| Option | Default | |
+|---|---|---|
+| `-monitor N`, `-list`, `-window` | | where, as for `billboard.exe` |
+| `-static` / `-drift` | drift | straight-down camera / slow sway |
+| `-native` / `-lowres` | lowres | screen resolution / PS2-like `-lines N` rows (448) scaled up |
+| `-blocky` | smooth | low-res: sharp pixels instead of smooth scaling |
+| `-fps N` | 60 | frame rate (vsynced) |
+| `-nocrt` / `-crt` | on | the CRT and composite look |
+| `-scan N` `-bleed N` `-ring N` `-crawl N` `-noise N` `-persist N` `-halo N` `-conv N` | 2 2 2 1 1 1 2 1 | scanlines, colour bleed, ringing, dot crawl, noise, persistence, halation, convergence: 0 = off .. 3 = high |
+| `-interlace N` | 1 | interlaced scanlines |
+| `-lsize N` | 1 | scanline size: 0 = fine (~360 lines at any height), 1 = TV (~270) |
+| `-rowmatch N` | 0 | low-res: 1 = one picture row per scanline |
+| `-patch N` | 2 | towers per LED (N × N) |
+| `-jitter F` | 3 | tower height variation |
+| `-gain F` | 10 | brightness, as for `billboard.exe` |
+| `-bloom F`, `-orbs N` | 0.6, 7 | bloom strength, number of floating lights |
+| `-reach F`, `-delay F` | 7, 0.03 | how far (towers) and how fast (s per tower) the picture radiates |
+| `-dsize F`, `-zoom F` | 0.72, 1 | display size (static camera), drift camera distance |
+| `-boot S` | 4 | seconds of boot animation before the LEDs take over |
+| `-nofiller` | | only the display, no towers around it |
+| `-test` | | no game: 3 s black, then one LED walks the LED order |
+| `-nohotkeys` | | no global keys |
+
+The grid and wiring options (`-rows`, `-lcols`, ...) are the same as `billboard.exe`'s.
+
 ## How it works
 
 segatools emulates the cab's 15093-06 LED boards and, with `cabLedOutputPipe=1`, writes their
@@ -223,6 +304,13 @@ This builds into `out/`:
 | `bench` | renderer benchmark on a recording |
 | `macview` | macOS preview (macOS only) |
 
+`towers/build.sh` builds the towers viewer the same way (same `ZIG=` variable) into `out/`:
+
+| | |
+|---|---|
+| `towers.exe` | the towers viewer |
+| `tw_rec` | renders a recording through the same OpenGL renderer to PNGs or raw video (macOS only) |
+
 Building on Windows works with the same zig commands:
 
 ```bat
@@ -239,6 +327,11 @@ zig cc -target x86_64-windows-gnu -O2 -s -Wl,--subsystem,windows -o billboard.ex
 | `src/fakepipe.c` | fake segatools pipe |
 | `src/test_decode.c` | decoder fuzz test |
 | `tools/` | macOS preview, recorder, PNG renderer, benchmark |
+| `towers/towers.c` | the towers viewer (pipe reader, window, OpenGL context, keys) |
+| `towers/towers.h` | the towers scene: field, radiating, camera, boot sequence, options |
+| `towers/tw_gl.h` | its OpenGL renderer, composite and CRT passes, menu drawing |
+| `towers/tw_menu.h` | the settings menu and `towers.ini` |
+| `towers/tw_rec.c` | recording renderer for macOS |
 
 ## Developing without the cab
 
@@ -256,6 +349,19 @@ out/render_rec rec/session.bin out.png 300 420 -preset fill 484 694   # PNG of c
 macview takes the same look options and keys as the exe, plus `-from S` / `-to S` (replay
 range), space (pause), left / right (seek 10 s, shift: 60 s) and `-snap FILE.png` (saves the
 rendered frame about once a second).
+
+For the towers viewer, `tw_rec` renders the same recordings with the same OpenGL code:
+
+```sh
+out/tw_rec rec/session.bin out.png 1920 1080 480 540     # PNG contact sheet of moments
+out/tw_rec rec/session.bin - 1920 1080 -video 440 470 30 | \
+    ffmpeg -f rawvideo -pix_fmt bgr0 -s 1920x1080 -r 30 -i - out.mp4
+out/tw_rec rec/session.bin - 1920 1080 -connect 3 -video 0 15 30 | ...   # black, boot, live
+out/tw_rec rec/session.bin out.png 1920 1080 -keys enter,down,enter 480    # with the menu open
+out/tw_rec rec/session.bin - 1920 1080 -bench 450 300    # frame time
+```
+
+It takes the same options as `towers.exe`.
 
 A recording is a series of packets: float64 little-endian Unix time, uint16 little-endian
 length, then the packet (`board`, RGB bytes).
