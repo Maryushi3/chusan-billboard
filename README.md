@@ -268,6 +268,15 @@ and put `border.png` and `intro.png` next to `sgb.exe`. Without them it still ru
 Any border works if it's 256 pixels wide (or 512, 768, ...): the screen hole is found by
 itself.
 
+There's also our own parody, **`sgb/border_chuni.png`**: the border reading "SEGA CHUNITHM
+X-Verse-X". Copy it next to `sgb.exe` as `border.png` to use it (that works without the
+sheet, just with no boot animation), or let `make_assets.py` build the matching boot
+animation from the sheet, with X-Verse-X fading in where "Super" did:
+
+```sh
+python3 sgb/make_assets.py "SHEET.png" out/ --parody    # needs Pillow and numpy
+```
+
 ### Setup
 
 The same segatools setup as `billboard.exe` (run one viewer at a time). Put `sgb.exe`,
@@ -424,6 +433,7 @@ zig cc -target x86_64-windows-gnu -O2 -s -Wl,--subsystem,windows -o billboard.ex
 | `sgb/sgb_menu.h` | the settings menu and `sgb.ini` |
 | `sgb/sgb_rec.c` | recording renderer for macOS |
 | `sgb/make_assets.py` | cuts `border.png` and `intro.png` out of the sprite sheet |
+| `sgb/border_chuni.png` | the SEGA CHUNITHM X-Verse-X parody border (`make_assets.py --parody`) |
 
 ## Developing without the cab
 
