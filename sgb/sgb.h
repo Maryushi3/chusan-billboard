@@ -1,7 +1,7 @@
 /* sgb.h - the billboard LEDs on a Game Boy screen inside a Super Game Boy border: the CPU
- * part. Builds the 256x224 SNES picture: a border image (loaded from a file the user
- * supplies, none is built in) with the 160x144 Game Boy screen at 48,40, showing the
- * 11 x 10 LED grid as 12 x 12 tiles on a 14-pixel pitch.
+ * part. Builds the 256x224 SNES picture: a border (a picture file the user supplies, else
+ * the built-in SEGA CHUNITHM parody, border_chuni.h) with the 160x144 Game Boy screen at
+ * 48,40, showing the 11 x 10 LED grid as 12 x 12 tiles on a 14-pixel pitch.
  *
  * Colour modes:
  *   GREEN    4 shades of a green palette, by how light each LED's colour looks, with 4x4
@@ -9,7 +9,8 @@
  *   GBC      each LED's colour in 15 bits, like a Game Boy Color
  *   GBC LCD  the same through the washed-out colour response of the GBC's screen
  * Auto exposure lifts dim scenes: the brightest LED is pushed towards full, at most 4x.
- * An optional boot animation (a strip of 256x224 pictures the user supplies) plays first.
+ * An optional boot animation (a strip of 256x224 pictures the user supplies) plays first,
+ * if its last picture is the border in use.
  *
  * Plain C, no OS dependencies: the same code runs in sgb.exe and the host tool sgb_rec.
  * The OpenGL CRT / composite stages are in sgb_gl.h. */
@@ -22,6 +23,7 @@
 #include <string.h>
 
 #include "../src/render.h" /* render_cfg (wiring, gain), render_led_pos, render_parse_opt */
+#include "border_chuni.h"
 
 #define SGB_W 256
 #define SGB_H 224
@@ -48,13 +50,14 @@ struct sgb_cfg {
     int bg;                 /* outside the picture: 0 black (letterbox), 1 the border's outer
                                colour (extend) */
     int boot;               /* play the boot animation (if there is one) */
+    int builtin;            /* the built-in border even when a border picture was loaded */
 };
 
 static const struct sgb_cfg sgb_defaults = {
     .grid = {.rows = 10, .lcols = 5, .rcols = 6, .lstart_top = 1, .rstart_top = 0, .gain = 10.0f},
     .color = SGB_GBC, .autoexp = 1, .par = 0, .crt = 1, .res = SGB_LINES,
     .scan = 2, .bleed = 2, .ring = 2, .crawl = 1, .noise = 1, .persist = 1, .halo = 2, .conv = 1,
-    .interlace = 1, .lsize = 1, .bloom = 0.4f, .bg = 1, .boot = 1,
+    .interlace = 1, .lsize = 1, .bloom = 0.4f, .bg = 1, .boot = 1, .builtin = 0,
 };
 
 static const char *const sgb_color_opt[SGB_NCOLORS] = {"green", "gbc", "lcd"};
@@ -73,6 +76,8 @@ static inline int sgb_parse_opt(struct sgb_cfg *c, const char *a, const char *v)
     if (!strcmp(a, "-extend")) { c->bg = 1; return 1; }
     if (!strcmp(a, "-boot")) { c->boot = 1; return 1; }
     if (!strcmp(a, "-noboot")) { c->boot = 0; return 1; }
+    if (!strcmp(a, "-builtin")) { c->builtin = 1; return 1; }
+    if (!strcmp(a, "-fileborder")) { c->builtin = 0; return 1; }
     if (!strcmp(a, "-rows") || !strcmp(a, "-lcols") || !strcmp(a, "-rcols") || !strcmp(a, "-lstart") ||
         !strcmp(a, "-rstart") || !strcmp(a, "-lmirror") || !strcmp(a, "-rmirror"))
         return render_parse_opt(&c->grid, a, v);
@@ -177,8 +182,10 @@ struct sgb {
     int16_t idx[GB_H][GB_W]; /* LED under each Game Boy pixel, -1 = background */
     float lin[SGB_MAXLED][3];
     float boost;
-    int has_border;
-    uint32_t border[SGB_W * SGB_H]; /* 0x00RRGGBB */
+    int has_file;                   /* a border picture was loaded */
+    uint32_t file_border[SGB_W * SGB_H];
+    uint32_t border[SGB_W * SGB_H]; /* the one in use (the file's or the built-in), 0x00RRGGBB */
+    int boot_ok;                    /* the boot animation ends on that border */
     uint32_t frame[SGB_W * SGB_H];  /* the finished SNES picture */
     uint32_t edge;                  /* its most common outermost colour (for extend) */
     uint32_t *boot;                 /* boot animation: nboot pictures, 0x00RRGGBB */
@@ -188,6 +195,30 @@ struct sgb {
     float fade;                     /* 1 on .. 0 faded out (the game went away) */
     float on_t;                     /* seconds since the screen turned on (CRT power-on) */
 };
+
+/* Picks the border (the loaded picture unless c.builtin or there is none) and whether the
+ * boot animation goes with it: its last picture must be that border outside the screen
+ * (the original intro.png ends on the original border, the --parody one on the built-in). */
+static inline void sgb_use_border(struct sgb *s)
+{
+    if (s->has_file && !s->c.builtin)
+        memcpy(s->border, s->file_border, sizeof s->border);
+    else
+        for (size_t i = 0, o = 0; i + 1 < sizeof sgb_chuni_rle && o < SGB_W * SGB_H; i += 2)
+            for (int n = 0; n < sgb_chuni_rle[i] && o < SGB_W * SGB_H; n++)
+                s->border[o++] = sgb_chuni_pal[sgb_chuni_rle[i + 1]];
+    s->boot_ok = 0;
+    if (s->boot && s->nboot > 0) {
+        const uint32_t *last = s->boot + (size_t)(s->nboot - 1) * SGB_W * SGB_H;
+        int diff = 0;
+        for (int y = 0; y < SGB_H; y++)
+            for (int x = 0; x < SGB_W; x++)
+                if (!(x >= GB_X && x < GB_X + GB_W && y >= GB_Y && y < GB_Y + GB_H) &&
+                    last[y * SGB_W + x] != s->border[y * SGB_W + x])
+                    diff++;
+        s->boot_ok = diff <= 64; /* a few pixels of slack */
+    }
+}
 
 /* Lays out the tiles; keeps the border. Switching the boot animation on replays it. */
 static inline void sgb_config(struct sgb *s, const struct sgb_cfg *c)
@@ -211,6 +242,7 @@ static inline void sgb_config(struct sgb *s, const struct sgb_cfg *c)
                 continue; /* rounded corners */
             s->idx[y][x] = (int16_t)(cy * s->cols + cx);
         }
+    sgb_use_border(s);
 }
 
 static inline void sgb_init(struct sgb *s, const struct sgb_cfg *c)
@@ -290,10 +322,11 @@ static inline const char *sgb_set_boot(struct sgb *s, const uint32_t *px, int w,
     s->boot = o;
     s->nboot = sh / SGB_H;
     s->boot_t = 0;
+    sgb_use_border(s);
     return NULL;
 }
 
-/* Takes a border picture (0xAARRGGBB, top-down): 256 pixels wide, or a whole multiple of
+/* Takes a border picture (used unless c.builtin; 0xAARRGGBB, top-down): 256 pixels wide, or a whole multiple of
  * that (it's scaled down by sampling). The Game Boy screen is found as the 160 x 144 area at
  * x 48 that is one solid colour (or transparent); the picture is shifted so it lands at 48,40,
  * with the edge rows repeated if that leaves a gap. Returns NULL or what's wrong. */
@@ -326,11 +359,12 @@ static inline const char *sgb_set_border(struct sgb *s, const uint32_t *px, int 
         sy = sy < 0 ? 0 : sy >= sh ? sh - 1 : sy;
         for (int x = 0; x < SGB_W; x++) {
             uint32_t p = src[sy * SGB_W + x];
-            s->border[y * SGB_W + x] = p >> 24 ? 0 : p;
+            s->file_border[y * SGB_W + x] = p >> 24 ? 0 : p;
         }
     }
     free(src);
-    s->has_border = 1;
+    s->has_file = 1;
+    sgb_use_border(s);
     return NULL;
 }
 
@@ -373,10 +407,7 @@ static inline float sgb_srgb(float x)
 static inline void sgb_compose(struct sgb *s, const uint32_t *led_col, const float *led_v)
 {
     static const uint32_t green[4] = {0x081820, 0x346856, 0x88c070, 0xe0f8d0};
-    if (s->has_border)
-        memcpy(s->frame, s->border, sizeof s->frame);
-    else
-        memset(s->frame, 0, sizeof s->frame);
+    memcpy(s->frame, s->border, sizeof s->frame);
     static const int8_t bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
     for (int y = 0; y < GB_H; y++) {
         uint32_t *dst = s->frame + (size_t)(GB_Y + y) * SGB_W + GB_X;
@@ -466,7 +497,7 @@ static inline void sgb_update(struct sgb *s, const uint8_t *b0, const uint8_t *b
     s->on_t += dt;
 
     /* the boot animation, while it runs */
-    int f = s->boot && s->c.boot ? sgb_boot_pic(s->nboot, s->boot_t) : -1;
+    int f = s->boot && s->c.boot && s->boot_ok ? sgb_boot_pic(s->nboot, s->boot_t) : -1;
     if (f >= 0) {
         memcpy(s->frame, s->boot + (size_t)f * SGB_W * SGB_H, sizeof s->frame);
         s->boot_t += dt;

@@ -10,8 +10,9 @@ intro.png   the boot animation for sgb.h's built-in timing, 59 pictures of 256 x
             stacked top to bottom: black; the border without "Super" around each of the
             52 boot frames; the 6 border frames where "Super" fades in
 
---parody uses sgb/border_chuni.png (SEGA CHUNITHM X-Verse-X) instead: border.png is a copy
-of it, and intro.png gets its logo strip, without X-Verse-X during the boot and fading it
+--parody uses sgb/border_chuni.png (SEGA CHUNITHM X-Verse-X) instead, the border built into
+sgb.exe: border.png is a copy of it (not needed next to sgb.exe), and intro.png gets its
+logo strip, without X-Verse-X during the boot and fading it
 in at the end, at the same levels as the original "Super".
 
 Needs Pillow (and numpy for --parody)."""

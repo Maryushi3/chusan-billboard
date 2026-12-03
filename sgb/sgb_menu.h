@@ -31,6 +31,7 @@ static const char *const sm_aspect[] = {"SQUARE", "8:7"};
 static const char *const sm_res[] = {"NATIVE", "QUARTER", "SNES LINES"};
 static const char *const sm_lsize[] = {"FINE", "TV"};
 static const char *const sm_bg[] = {"LETTERBOX", "EXTEND"};
+static const char *const sm_border[] = {"FILE", "BUILT-IN"};
 
 enum { SM_MAIN, SM_CRT, SM_NMENUS };
 
@@ -39,6 +40,7 @@ static const struct sm_item sm_menu_main[] = {
     {SM_ENUM, "AUTO EXPOSURE", "auto", SM_F(autoexp), 0, 1, 1, sm_onoff, 0},
     {SM_FLOAT, "BRIGHTNESS", "gain", SM_F(grid.gain), 2, 20, 1, NULL, 0},
     {SM_ENUM, "PIXEL ASPECT", "par", SM_F(par), 0, 1, 1, sm_aspect, 0},
+    {SM_ENUM, "BORDER", "builtin", SM_F(builtin), 0, 1, 1, sm_border, 0},
     {SM_ENUM, "BACKGROUND", "bg", SM_F(bg), 0, 1, 1, sm_bg, 0},
     {SM_ENUM, "CRT LOOK", "crt", SM_F(crt), 0, 1, 1, sm_onoff, 0},
     {SM_ENUM, "RESOLUTION", "res", SM_F(res), 0, 2, 1, sm_res, 0},

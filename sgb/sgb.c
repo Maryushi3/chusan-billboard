@@ -2,10 +2,10 @@
  * Boy border, through the same composite / CRT look as towers.exe (see sgb.h, sgb_gl.h).
  *
  * Reads \\.\pipe\chuni_led from segatools' stock chuniio ([led] cabLedOutputPipe=1), like
- * billboard.exe. The border is a picture you supply: border.png next to sgb.exe (or
- * -border FILE), 256 pixels wide or a whole multiple; none is built in, and without one the
- * Game Boy screen is shown on black. Likewise intro.png (or -intro FILE): a boot animation,
- * 256 x 224 pictures stacked top to bottom, played at start.
+ * billboard.exe. The border is border.png next to sgb.exe (or -border FILE), 256 pixels
+ * wide or a whole multiple; without one (or with -builtin) it's the built-in SEGA CHUNITHM
+ * parody. Likewise intro.png (or -intro FILE): a boot animation, 256 x 224 pictures stacked
+ * top to bottom, played at start if its last picture is the border in use.
  *
  *   sgb [options]
  *     -monitor N     fullscreen on monitor N (1-based, see -list); default: first
@@ -17,7 +17,7 @@
  *     -border FILE   border picture (default border.png next to the exe)
  *     -intro FILE    boot animation (default intro.png next to the exe)
  *     look: -color green|gbc|lcd  -noauto  -par  -nocrt  -res native|quarter|lines  -gain F
- *           -letterbox / -extend  -noboot
+ *           -letterbox / -extend  -noboot  -builtin / -fileborder
  *           -scan N -bleed N -ring N -crawl N -noise N -persist N -halo N -conv N
  *           -interlace N -lsize N -bloom F   (see sgb_parse_opt in sgb.h)
  *     wiring: -rows -lcols -rcols -lstart -rstart -lmirror -rmirror (as billboard.exe)
@@ -477,9 +477,10 @@ static void die(const wchar_t *m)
 static const wchar_t help_text[] =
     L"Shows the CHUNITHM billboard LEDs from segatools (\\\\.\\pipe\\chuni_led, needs\n"
     L"[led] cabLedOutputPipe=1) on a Game Boy screen inside a Super Game Boy\n"
-    L"border, through a CRT. The border is a picture you supply: border.png next\n"
-    L"to sgb.exe (256 pixels wide, or 512, 768, 1024, ...), and optionally\n"
-    L"intro.png, a boot animation (256x224 pictures stacked top to bottom).\n"
+    L"border, through a CRT. The border is border.png next to sgb.exe if it's\n"
+    L"there (256 pixels wide, or 512, 768, 1024, ...), else the built-in\n"
+    L"SEGA CHUNITHM one. intro.png next to it is a boot animation (256x224\n"
+    L"pictures stacked top to bottom), played if it ends on that border.\n"
     L"\n"
     L"WHERE\n"
     L"  (default)\tfullscreen on the first non-primary monitor\n"
@@ -500,6 +501,7 @@ static const wchar_t help_text[] =
     L"  -scan N  -bleed N  -ring N  -crawl N  -noise N  -persist N  -halo N\n"
     L"  -conv N\tCRT and composite effects, 0 = off .. 3 = high\n"
     L"  -interlace N  -lsize N (0 fine, 1 TV)  -bloom F\n"
+    L"  -builtin\tthe built-in border even if there's a border.png\n"
     L"  -border FILE\tanother border picture\n"
     L"  -intro FILE\tanother boot animation\n"
     L"  -fps N\tframe rate (default 60)\n"

@@ -255,32 +255,34 @@ washed-out colours of the GBC screen). Auto exposure lifts dim scenes (up to 4×
 
 ### The border and the boot animation
 
-They are Nintendo's, so they're not in this repo or the exe: you supply them. Look for the
-sprite sheet **"Border #02 & #03, and Intro (NTSC)"** of the Super Game Boy (830 × 2328
-pixels), then cut the two files out of it:
+`sgb.exe` has our own parody border built in: the Super Game Boy border reading
+**"SEGA CHUNITHM X-Verse-X"** (`sgb/border_chuni.png`). With just `sgb.exe` that's what you
+get, without a boot animation.
+
+The original border and the boot animation are Nintendo's, so they're not in this repo or
+the exe: you supply them. Look for the sprite sheet **"Border #02 & #03, and Intro (NTSC)"**
+of the Super Game Boy (830 × 2328 pixels), then cut the files out of it:
 
 ```sh
-python3 sgb/make_assets.py "SHEET.png" out/    # needs Pillow
+python3 sgb/make_assets.py "SHEET.png" out/             # the original border and boot
+python3 sgb/make_assets.py "SHEET.png" out/ --parody    # the boot for the built-in border
 ```
 
-and put `border.png` and `intro.png` next to `sgb.exe`. Without them it still runs: no
-`border.png` shows the Game Boy screen on black, no `intro.png` skips the boot animation.
-Any border works if it's 256 pixels wide (or 512, 768, ...): the screen hole is found by
-itself.
+(needs Pillow, and numpy for `--parody`) and put them next to `sgb.exe`:
 
-There's also our own parody, **`sgb/border_chuni.png`**: the border reading "SEGA CHUNITHM
-X-Verse-X". Copy it next to `sgb.exe` as `border.png` to use it (that works without the
-sheet, just with no boot animation), or let `make_assets.py` build the matching boot
-animation from the sheet, with X-Verse-X fading in where "Super" did:
-
-```sh
-python3 sgb/make_assets.py "SHEET.png" out/ --parody    # needs Pillow and numpy
-```
+- `border.png` is used instead of the built-in border if it's there (unless the menu's
+  BORDER is set to BUILT-IN, or `-builtin`). Any border works if it's 256 pixels wide (or
+  512, 768, ...): the screen hole is found by itself.
+- `intro.png` is the boot animation. It plays only if its last picture is the border in
+  use, so the original boot goes with the original border and the `--parody` one with the
+  built-in border (`--parody` also writes the built-in border as `border.png`, which you can
+  leave out).
 
 ### Setup
 
-The same segatools setup as `billboard.exe` (run one viewer at a time). Put `sgb.exe`,
-`border.png` and `intro.png` in the game's `bin` folder and start it from `launch.bat`:
+The same segatools setup as `billboard.exe` (run one viewer at a time). Put `sgb.exe` (and
+`border.png` / `intro.png` if you made them) in the game's `bin` folder and start it from
+`launch.bat`:
 
 ```bat
 start "" sgb.exe
@@ -289,8 +291,8 @@ taskkill /f /im sgb.exe > nul 2>&1
 ```
 
 The screen stays off while the game loads. With the first LEDs that aren't all dark the CRT
-turns on (a line opening up to the full picture) and the boot animation plays with the real
-Super Game Boy's timing (7.4 s), then the billboard takes over. When the game closes it
+turns on (a line opening up to the full picture) and the boot animation, if there is one,
+plays with the real Super Game Boy's timing (7.4 s), then the billboard takes over. When the game closes it
 fades to black and is off again, so the next start boots again.
 
 It needs OpenGL 2.1, runs below normal priority, never takes focus and closes with a
@@ -322,6 +324,7 @@ when the menu closes; options on the command line override them.
 | `-scan N` `-bleed N` `-ring N` `-crawl N` `-noise N` `-persist N` `-halo N` `-conv N` | 2 2 2 1 1 1 2 1 | as for `towers.exe` |
 | `-interlace N`, `-lsize N`, `-bloom F` | 1, 1, 0.4 | as for `towers.exe` (no interlace in `lines`) |
 | `-noboot` / `-boot` | on | the boot animation |
+| `-builtin` / `-fileborder` | file | the built-in border even if there's a `border.png` |
 | `-border FILE`, `-intro FILE` | next to the exe | other pictures |
 | `-fps N` | 60 | frame rate (vsynced) |
 | `-test` | | no game: one LED walks the LED order |
@@ -433,7 +436,8 @@ zig cc -target x86_64-windows-gnu -O2 -s -Wl,--subsystem,windows -o billboard.ex
 | `sgb/sgb_menu.h` | the settings menu and `sgb.ini` |
 | `sgb/sgb_rec.c` | recording renderer for macOS |
 | `sgb/make_assets.py` | cuts `border.png` and `intro.png` out of the sprite sheet |
-| `sgb/border_chuni.png` | the SEGA CHUNITHM X-Verse-X parody border (`make_assets.py --parody`) |
+| `sgb/border_chuni.png` | the SEGA CHUNITHM X-Verse-X parody border, built into `sgb.exe` |
+| `sgb/border_chuni.h` | the same, as data for the exe (made by `sgb/embed_border.py`) |
 
 ## Developing without the cab
 
