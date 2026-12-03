@@ -13,7 +13,10 @@ There's also **`towers.exe`**, a second viewer that shows the same LEDs as a fie
 glowing towers in a dark blue void, inspired by the PS2 boot screen, with a CRT and
 composite-video look. See [towers.exe](#towersexe).
 
-Not affiliated with SEGA or Sony. You need your own working chusan setup with segatools.
+And **`sgb.exe`** shows them as if a Super Game Boy were running the billboard: the LEDs on
+the Game Boy screen inside the SGB border, through the same CRT. See [sgb.exe](#sgbexe).
+
+Not affiliated with SEGA, Sony or Nintendo. You need your own working chusan setup with segatools.
 
 The code was written with an LLM (Claude).
 
@@ -239,6 +242,82 @@ first; from `launch.bat` it starts right away.
 
 The grid and wiring options (`-rows`, `-lcols`, ...) are the same as `billboard.exe`'s.
 
+## sgb.exe
+
+The billboard LEDs on a Game Boy screen inside a Super Game Boy border, as if the cab's
+billboard were a Game Boy game running on a SNES. The 11 × 10 LEDs are 12 × 12 tiles on the
+Game Boy's real 160 × 144 pixel grid, in the 256 × 224 SNES picture, scaled up by a whole
+number and drawn through the same composite and CRT look as `towers.exe`.
+
+Colours (switchable): **GREEN** (four shades of green with ordered dithering, by how light
+each LED looks), **GBC** (15-bit Game Boy Color) and **GBC LCD** (the same through the
+washed-out colours of the GBC screen). Auto exposure lifts dim scenes (up to 4×).
+
+### The border and the boot animation
+
+They are Nintendo's, so they're not in this repo or the exe: you supply them. Look for the
+sprite sheet **"Border #02 & #03, and Intro (NTSC)"** of the Super Game Boy (830 × 2328
+pixels), then cut the two files out of it:
+
+```sh
+python3 sgb/make_assets.py "SHEET.png" out/    # needs Pillow
+```
+
+and put `border.png` and `intro.png` next to `sgb.exe`. Without them it still runs: no
+`border.png` shows the Game Boy screen on black, no `intro.png` skips the boot animation.
+Any border works if it's 256 pixels wide (or 512, 768, ...): the screen hole is found by
+itself.
+
+### Setup
+
+The same segatools setup as `billboard.exe` (run one viewer at a time). Put `sgb.exe`,
+`border.png` and `intro.png` in the game's `bin` folder and start it from `launch.bat`:
+
+```bat
+start "" sgb.exe
+...
+taskkill /f /im sgb.exe > nul 2>&1
+```
+
+The screen stays off while the game loads. With the first LEDs that aren't all dark the CRT
+turns on (a line opening up to the full picture) and the boot animation plays with the real
+Super Game Boy's timing (7.4 s), then the billboard takes over. When the game closes it
+fades to black and is off again, so the next start boots again.
+
+It needs OpenGL 2.1, runs below normal priority, never takes focus and closes with a
+double-click, like `towers.exe`.
+
+### Menu and keys
+
+`Enter` opens the menu / accepts, arrows move (up / down) and change the value (left /
+right), `Right Shift` goes back (and closes it at the top). They work also while the game
+has focus (`-nohotkeys` turns that off). The menu has the colours, auto exposure,
+brightness, pixel aspect, background, the CRT look and its resolution, every CRT and
+composite effect and the boot animation. Changes are saved to `sgb.ini` next to `sgb.exe`
+when the menu closes; options on the command line override them.
+
+### Options
+
+`sgb.exe -help` lists them.
+
+| Option | Default | |
+|---|---|---|
+| `-monitor N`, `-list`, `-window` | | where, as for `billboard.exe` |
+| `-color X` | gbc | `green`, `gbc` or `lcd` |
+| `-noauto` / `-auto` | on | auto exposure |
+| `-gain F` | 10 | brightness, as for `billboard.exe` |
+| `-par` / `-square` | square | 8:7 SNES pixel aspect |
+| `-extend` / `-letterbox` | extend | fill the screen around the picture with the border's outer colour, or black |
+| `-nocrt` / `-crt` | on | the CRT and composite look (off: sharp pixels) |
+| `-res X` | lines | where the CRT runs: `native`, `quarter` (half width and height) or `lines` (the SNES's 224 lines, one scanline each, 240p) |
+| `-scan N` `-bleed N` `-ring N` `-crawl N` `-noise N` `-persist N` `-halo N` `-conv N` | 2 2 2 1 1 1 2 1 | as for `towers.exe` |
+| `-interlace N`, `-lsize N`, `-bloom F` | 1, 1, 0.4 | as for `towers.exe` (no interlace in `lines`) |
+| `-noboot` / `-boot` | on | the boot animation |
+| `-border FILE`, `-intro FILE` | next to the exe | other pictures |
+| `-fps N` | 60 | frame rate (vsynced) |
+| `-test` | | no game: one LED walks the LED order |
+| `-nohotkeys` | | no global keys |
+
 ## How it works
 
 segatools emulates the cab's 15093-06 LED boards and, with `cabLedOutputPipe=1`, writes their
@@ -311,6 +390,13 @@ This builds into `out/`:
 | `towers.exe` | the towers viewer |
 | `tw_rec` | renders a recording through the same OpenGL renderer to PNGs or raw video (macOS only) |
 
+`sgb/build.sh` builds the Super Game Boy viewer the same way into `out/`:
+
+| | |
+|---|---|
+| `sgb.exe` | the Super Game Boy viewer |
+| `sgb_rec` | renders a recording through the same OpenGL renderer to PNGs or raw video (macOS only); `-border`, `-intro FILE START` and `-poweron T` for the pictures, boot and CRT power-on |
+
 Building on Windows works with the same zig commands:
 
 ```bat
@@ -332,6 +418,12 @@ zig cc -target x86_64-windows-gnu -O2 -s -Wl,--subsystem,windows -o billboard.ex
 | `towers/tw_gl.h` | its OpenGL renderer, composite and CRT passes, menu drawing |
 | `towers/tw_menu.h` | the settings menu and `towers.ini` |
 | `towers/tw_rec.c` | recording renderer for macOS |
+| `sgb/sgb.c` | the Super Game Boy viewer (pipe reader, window, OpenGL context, keys, picture loading) |
+| `sgb/sgb.h` | the SNES picture: tiles, colours, auto exposure, border, boot timing, power on / off |
+| `sgb/sgb_gl.h` | its OpenGL renderer, composite and CRT passes, CRT power-on, menu drawing |
+| `sgb/sgb_menu.h` | the settings menu and `sgb.ini` |
+| `sgb/sgb_rec.c` | recording renderer for macOS |
+| `sgb/make_assets.py` | cuts `border.png` and `intro.png` out of the sprite sheet |
 
 ## Developing without the cab
 
