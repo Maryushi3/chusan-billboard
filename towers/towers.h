@@ -173,7 +173,8 @@ static inline void tw_init(struct tw *r, const struct tw_cfg *c)
 {
     memset(r, 0, sizeof *r);
     r->c = *c;
-    r->rise = 1e6f; /* already risen, shown, live (tools); towers.exe starts with tw_start_black */
+    r->rise = 1e6f; /* already risen, shown, live (tools); the exe starts with tw_start_black */
+    r->since = 1e6f;
     r->phase = 2;
     r->fade = 1;
     r->iw = 16;
@@ -262,7 +263,7 @@ static inline void tw_tick(struct tw *r, int connected, int has_data, float dt)
         r->phase = TW_RUNNING;
 }
 
-/* towers.exe: start on a black screen and wait for data. */
+/* The exe: start on a black screen and wait for data. */
 static inline void tw_start_black(struct tw *r)
 {
     r->phase = TW_BLACK;

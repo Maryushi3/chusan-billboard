@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns sgb/border_chuni.png into sgb/border_chuni.h, the border built into sgb.exe:
+"""Turns sgb/border_chuni.png into sgb/border_chuni.h, the border built into billboard.exe:
 a palette and run-length data (count, palette index), decoded by sgb_builtin_border in
 sgb.h. Run it after changing the PNG:
 

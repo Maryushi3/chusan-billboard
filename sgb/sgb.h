@@ -12,7 +12,8 @@
  * An optional boot animation (a strip of 256x224 pictures the user supplies) plays first,
  * if its last picture is the border in use.
  *
- * Plain C, no OS dependencies: the same code runs in sgb.exe and the host tool sgb_rec.
+ * Plain C, no OS dependencies: the same code runs in billboard.exe (-viewer sgb) and the
+ * host tool view_rec.
  * The OpenGL CRT / composite stages are in sgb_gl.h. */
 #pragma once
 #include <math.h>
@@ -22,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../src/power.h"
 #include "../src/render.h" /* render_cfg (wiring, gain), render_led_pos, render_parse_opt */
 #include "border_chuni.h"
 
@@ -74,7 +76,6 @@ static inline int sgb_parse_opt(struct sgb_cfg *c, const char *a, const char *v)
     if (!strcmp(a, "-nocrt")) { c->crt = 0; return 1; }
     if (!strcmp(a, "-letterbox")) { c->bg = 0; return 1; }
     if (!strcmp(a, "-extend")) { c->bg = 1; return 1; }
-    if (!strcmp(a, "-boot")) { c->boot = 1; return 1; }
     if (!strcmp(a, "-noboot")) { c->boot = 0; return 1; }
     if (!strcmp(a, "-builtin")) { c->builtin = 1; return 1; }
     if (!strcmp(a, "-fileborder")) { c->builtin = 0; return 1; }
@@ -191,9 +192,8 @@ struct sgb {
     uint32_t *boot;                 /* boot animation: nboot pictures, 0x00RRGGBB */
     int nboot;
     float boot_t;                   /* seconds into it (< 0: not started yet) */
-    int off;                        /* screen off (sgb.exe before the game sends LEDs) */
-    float fade;                     /* 1 on .. 0 faded out (the game went away) */
-    float on_t;                     /* seconds since the screen turned on (CRT power-on) */
+    struct power pw;                /* off (before the game sends LEDs), fade (the game
+                                       went away), on_t (CRT power-on); see power.h */
 };
 
 /* Picks the border (the loaded picture unless c.builtin or there is none) and whether the
@@ -253,37 +253,8 @@ static inline void sgb_init(struct sgb *s, const struct sgb_cfg *c)
     s->boot = boot;
     s->nboot = nboot;
     s->boost = 1;
-    s->fade = 1;
-    s->on_t = 1000; /* long on */
+    power_init(&s->pw); /* long on */
     sgb_config(s, c);
-}
-
-/* Power, as towers.exe does it (sgb.exe only; sgb_rec leaves it on):
- *   off      a completely black screen until the first LED frame that isn't all dark
- *            (`live`: the game is connected and has sent one; it stays set until the
- *            game goes away), then the boot animation plays and the billboard follows
- *   on       when the game goes away, fades to black over 1.5 s and is off again, so the
- *            next start plays the boot again
- * LEDs going dark while the game runs don't restart anything. */
-static inline void sgb_power(struct sgb *s, int live, float dt)
-{
-    if (s->off) {
-        if (live) {
-            s->off = 0;
-            s->fade = 1;
-            s->boot_t = 0;
-            s->on_t = 0;
-        }
-        return;
-    }
-    if (!live) {
-        s->fade -= dt / 1.5f;
-        if (s->fade <= 0) {
-            s->fade = 0;
-            s->off = 1;
-        }
-    } else
-        s->fade = 1; /* came back while fading: just stay on */
 }
 
 /* 256-wide copy of a picture that is 256 pixels wide or a whole multiple (sampled down);
@@ -489,12 +460,11 @@ static inline void sgb_update(struct sgb *s, const uint8_t *b0, const uint8_t *b
         }
     }
 
-    if (s->off) {
+    if (s->pw.off) {
         memset(s->frame, 0, sizeof s->frame);
         s->edge = 0;
         return;
     }
-    s->on_t += dt;
 
     /* the boot animation, while it runs */
     int f = s->boot && s->c.boot && s->boot_ok ? sgb_boot_pic(s->nboot, s->boot_t) : -1;
@@ -503,8 +473,8 @@ static inline void sgb_update(struct sgb *s, const uint8_t *b0, const uint8_t *b
         s->boot_t += dt;
     } else
         sgb_compose(s, led_col, led_v);
-    if (s->fade < 1) { /* fading out, in linear light */
-        float k = powf(s->fade, 2.2f);
+    if (s->pw.fade < 1) { /* fading out, in linear light */
+        float k = powf(s->pw.fade, 2.2f);
         for (int i = 0; i < SGB_W * SGB_H; i++) {
             uint32_t p = s->frame[i];
             s->frame[i] = (uint32_t)((p >> 16 & 255) * k) << 16 | (uint32_t)((p >> 8 & 255) * k) << 8 |

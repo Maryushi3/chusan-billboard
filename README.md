@@ -4,17 +4,17 @@ Shows the CHUNITHM (chusan) cabinet **billboard**, the LED panel behind the scre
 second monitor. It reads the LED data that [segatools](https://gitea.tendokyu.moe/TeamTofuShop/segatools)
 already streams out of the game and draws it as a 10 × 11 LED grid.
 
-- Native Win32 app, a single ~100 KB `billboard.exe`, no runtimes needed
+- Native Win32 app, a single ~200 KB `billboard.exe`, no runtimes needed (OpenGL 2.1)
 - Fullscreen on the second monitor without ever taking focus from the game
-- Low impact: runs below normal priority and only redraws when the LEDs change
-- Presets for a cab-like look, plus live tuning
-
-There's also **`towers.exe`**, a second viewer that shows the same LEDs as a field of
-glowing towers in a dark blue void, inspired by the PS2 boot screen, with a CRT and
-composite-video look. See [towers.exe](#towersexe).
-
-And **`sgb.exe`** shows them as if a Super Game Boy were running the billboard: the LEDs on
-the Game Boy screen inside the SGB border, through the same CRT. See [sgb.exe](#sgbexe).
+- Low impact: runs below normal priority, chusan always wins
+- Several viewers, switched live from the menu:
+  - **billboard**: the LEDs as glowing tiles, like the cab's own billboard, with presets
+    and live tuning
+  - **towers**: a field of glowing towers in a dark blue void, inspired by the PS2 boot
+    screen, with a CRT and composite-video look. See [the towers viewer](#the-towers-viewer).
+  - **sgb**: as if a Super Game Boy were running the billboard: the LEDs on the Game Boy
+    screen inside the SGB border, through the same CRT. See
+    [the Super Game Boy viewer](#the-super-game-boy-viewer).
 
 Not affiliated with SEGA, Sony or Nintendo. You need your own working chusan setup with segatools.
 
@@ -53,7 +53,7 @@ Add two lines to segatools' chusan `launch.bat`:
 
 pushd %~dp0
 
-start "" billboard.exe -preset billboard
+start "" billboard.exe
 start "AM Daemon" /min inject_x64 -d -k chusanhook_x64.dll amdaemon.exe -c config_common.json config_server.json config_client.json config_cvt.json config_sp.json config_hook.json
 inject_x86 -d -k chusanhook_x86.dll chusanApp.exe
 
@@ -65,8 +65,9 @@ echo Game processes have terminated
 pause
 ```
 
-The viewer can start before the game: it shows "waiting for \\.\pipe\chuni_led" and
-connects (and reconnects) by itself.
+The viewer can start before the game: the screen stays black until the game sends its first
+LEDs that aren't all dark, then the viewer powers on (with its boot animation, if it has
+one). When the game closes it fades back to black. It connects (and reconnects) by itself.
 
 ## Usage
 
@@ -74,8 +75,32 @@ connects (and reconnects) by itself.
 billboard.exe [options]
 ```
 
-Started without options (e.g. double-clicked) it shows the help and asks whether to start
-with the defaults. `-help` (also `--help`, `-h`, `/?`) only shows the help.
+Started without options from Explorer (double-clicked) it shows the help and asks whether to
+start with the defaults; from `launch.bat` it starts right away. `-help` (also `--help`,
+`-h`, `/?`) only shows the help; `-help towers` (or `sgb`, `billboard`) shows that viewer's
+options.
+
+### Viewer and menu
+
+| Option | |
+|---|---|
+| `-viewer NAME` | `billboard` (default), `towers` or `sgb` |
+
+**The menu**: `Enter` opens it / accepts, arrows move (up / down) and change the value
+(left / right), `Right Shift` goes back (and closes it at the top). Its first row, VIEWER,
+switches viewers live: the one on screen fades out, then the new one powers on. The rest of
+the menu is the shown viewer's own settings.
+
+The menu keys and the viewers' number keys work everywhere, also while the game has focus.
+They are polled with `GetAsyncKeyState`, the same way segatools reads its own keys, so
+nothing is intercepted: the keys still reach the game and every other app. `-nohotkeys`
+turns this off (then they work only while the window has focus). If the game runs as
+administrator, start the viewer the same way (e.g. both from `launch.bat`).
+
+Settings are saved to `billboard.ini` next to the exe when the menu closes (and on the
+number keys): the viewer in use and a section per viewer. Options on the command line
+override them. A `towers.ini` or `sgb.ini` from the old separate exes is read once, for a
+viewer that has no section yet.
 
 ### Where
 
@@ -89,7 +114,7 @@ with the defaults. `-help` (also `--help`, `-h`, `/?`) only shows the help.
 Fullscreen never takes focus, so it can't knock the game out of fullscreen.
 **Close it by double-clicking it** (or Esc when it has focus).
 
-### Look
+### Look (billboard viewer)
 
 | Option | |
 |---|---|
@@ -105,7 +130,8 @@ Fullscreen never takes focus, so it can't knock the game out of fullscreen.
 | `-tiles` | rounded tiles (the default shape) |
 | `-raw` | LED bytes straight to the screen: no gain, no sRGB conversion |
 
-Options after `-preset` adjust it further, e.g. `-preset square -gain 8`.
+Options after `-preset` adjust it further, e.g. `-preset square -gain 8`. The menu has
+PRESET and FLAT.
 
 ### Presets
 
@@ -124,11 +150,8 @@ Options after `-preset` adjust it further, e.g. `-preset square -gain 8`.
 
 ### Keys
 
-**Preset keys work everywhere, also while the game has focus:** `7` `8` `9` pick
-billboard / square / fill, `0` toggles flat (top row or numpad). They are polled with
-`GetAsyncKeyState`, the same way segatools reads its own keys, so nothing is intercepted:
-the keys still reach the game and every other app. `-nohotkeys` turns this off. If the game
-runs as administrator, start the viewer the same way (e.g. both from `launch.bat`).
+`7` `8` `9` pick billboard / square / fill, `0` toggles flat (top row or numpad); these
+work everywhere and are saved.
 
 In `-window` mode the look can also be tuned live; the title bar shows the current settings
 as options you can copy into `launch.bat`:
@@ -163,9 +186,10 @@ The defaults match the cab and normally don't need changing.
 |---|---|
 | `-test` | no game needed: one LED walks through the LED order (checks the mapping) |
 | `-udp HOST:PORT` | also send every frame as a UDP datagram, e.g. to the macOS preview |
-| `-nohotkeys` | don't react to 7 8 9 0 outside the window |
+| `-fps N` | frame rate (default 60, vsynced) |
+| `-nohotkeys` | keys only while the window has focus |
 
-## towers.exe
+## The towers viewer
 
 The same billboard LEDs as a field of square towers seen from above, in a dark blue haze
 with floating lights, inspired by the PS2 boot screen. Each LED is a 2 × 2 patch of towers
@@ -175,55 +199,37 @@ readability). It's drawn through a composite-video and CRT simulation: colour bl
 ringing, dot crawl, noise, phosphor persistence, halation, convergence error, interlace,
 scanlines and an aperture grille.
 
-It uses the same segatools setup as `billboard.exe` (run one or the other). Put
-`towers.exe` in the game's `bin` folder and start it from `launch.bat` the same way:
-
-```bat
-start "" towers.exe
-...
-taskkill /f /im towers.exe > nul 2>&1
-```
+Pick it with VIEWER in the menu, or `-viewer towers` (e.g. `start "" billboard.exe -viewer
+towers` in `launch.bat`).
 
 The screen stays black while the game loads. With the first LEDs that aren't all dark the
-boot animation plays (towers rising out of the haze) and blends into the live picture;
-when the game closes it fades back to black.
+CRT turns on (a line opening up to the full picture, then the tube warming up, 2 s; a fade
+in with the CRT look off), then the boot animation plays (towers rising out of the haze)
+and blends into the live picture; when the game closes it fades back to black.
 
-It needs a GPU with OpenGL 2.1 (any from the last ~15 years). Drawing is on the GPU and the
-CPU only builds the scene, so it can run at 60 fps next to the game. Like `billboard.exe`
-it runs below normal priority and never takes focus. Close it by double-clicking it.
+Drawing is on the GPU and the CPU only builds the scene, so it can run at 60 fps next to
+the game.
 
-### Menu and keys
-
-These work everywhere, also while the game has focus. They're polled with
-`GetAsyncKeyState`, so they still reach the game and every other app. `-nohotkeys` turns
-them off (in `-window` mode the menu keys then work while the window has focus).
+### Keys
 
 | Key | |
 |---|---|
-| `Enter` | open the menu / accept |
-| arrows | up / down: move, left / right: change the value |
-| `Right Shift` | back (closes the menu at the top) |
 | `0` | drift / static camera |
 | `9` | low-res / native resolution |
 | `8` | the whole CRT and composite look on / off |
 
 The menu has the camera, resolution and upscaling, every CRT and composite effect
-(off / low / medium / high), and the look of the towers and lights. Changes are saved to
-`towers.ini` next to `towers.exe` when the menu closes (and on the `0` `9` `8` keys) and
-loaded at the next start. Options on the command line override them.
+(off / low / medium / high), and the look of the towers and lights.
 
 ### Options
 
-`towers.exe -help` lists them. Started without options from Explorer it shows the help
-first; from `launch.bat` it starts right away.
+`billboard.exe -help towers` lists them.
 
 | Option | Default | |
 |---|---|---|
-| `-monitor N`, `-list`, `-window` | | where, as for `billboard.exe` |
 | `-static` / `-drift` | drift | straight-down camera / slow sway |
 | `-native` / `-lowres` | lowres | screen resolution / PS2-like `-lines N` rows (448) scaled up |
 | `-blocky` | smooth | low-res: sharp pixels instead of smooth scaling |
-| `-fps N` | 60 | frame rate (vsynced) |
 | `-nocrt` / `-crt` | on | the CRT and composite look |
 | `-scan N` `-bleed N` `-ring N` `-crawl N` `-noise N` `-persist N` `-halo N` `-conv N` | 2 2 2 1 1 1 2 1 | scanlines, colour bleed, ringing, dot crawl, noise, persistence, halation, convergence: 0 = off .. 3 = high |
 | `-interlace N` | 1 | interlaced scanlines |
@@ -231,23 +237,21 @@ first; from `launch.bat` it starts right away.
 | `-rowmatch N` | 0 | low-res: 1 = one picture row per scanline |
 | `-patch N` | 2 | towers per LED (N × N) |
 | `-jitter F` | 3 | tower height variation |
-| `-gain F` | 10 | brightness, as for `billboard.exe` |
+| `-gain F` | 10 | brightness, as for the billboard viewer |
 | `-bloom F`, `-orbs N` | 0.6, 7 | bloom strength, number of floating lights |
 | `-reach F`, `-delay F` | 7, 0.03 | how far (towers) and how fast (s per tower) the picture radiates |
 | `-dsize F`, `-zoom F` | 0.72, 1 | display size (static camera), drift camera distance |
 | `-boot S` | 4 | seconds of boot animation before the LEDs take over |
 | `-nofiller` | | only the display, no towers around it |
-| `-test` | | no game: 3 s black, then one LED walks the LED order |
-| `-nohotkeys` | | no global keys |
 
-The grid and wiring options (`-rows`, `-lcols`, ...) are the same as `billboard.exe`'s.
+The grid and wiring options (`-rows`, `-lcols`, ...) apply to every viewer.
 
-## sgb.exe
+## The Super Game Boy viewer
 
 The billboard LEDs on a Game Boy screen inside a Super Game Boy border, as if the cab's
 billboard were a Game Boy game running on a SNES. The 11 × 10 LEDs are 12 × 12 tiles on the
 Game Boy's real 160 × 144 pixel grid, in the 256 × 224 SNES picture, scaled up by a whole
-number and drawn through the same composite and CRT look as `towers.exe`.
+number and drawn through the same composite and CRT look as the towers viewer.
 
 Colours (switchable): **GREEN** (four shades of green with ordered dithering, by how light
 each LED looks), **GBC** (15-bit Game Boy Color) and **GBC LCD** (the same through the
@@ -255,8 +259,8 @@ washed-out colours of the GBC screen). Auto exposure lifts dim scenes (up to 4×
 
 ### The border and the boot animation
 
-`sgb.exe` has our own parody border built in: the Super Game Boy border reading
-**"SEGA CHUNITHM X-Verse-X"** (`sgb/border_chuni.png`). With just `sgb.exe` that's what you
+`billboard.exe` has our own parody border built in: the Super Game Boy border reading
+**"SEGA CHUNITHM X-Verse-X"** (`sgb/border_chuni.png`). With just the exe that's what you
 get, without a boot animation.
 
 The original border and the boot animation are Nintendo's, so they're not in this repo or
@@ -268,7 +272,7 @@ python3 sgb/make_assets.py "SHEET.png" out/             # the original border an
 python3 sgb/make_assets.py "SHEET.png" out/ --parody    # the boot for the built-in border
 ```
 
-(needs Pillow, and numpy for `--parody`) and put them next to `sgb.exe`:
+(needs Pillow, and numpy for `--parody`) and put them next to `billboard.exe`:
 
 - `border.png` is used instead of the built-in border if it's there (unless the menu's
   BORDER is set to BUILT-IN, or `-builtin`). Any border works if it's 256 pixels wide (or
@@ -280,55 +284,37 @@ python3 sgb/make_assets.py "SHEET.png" out/ --parody    # the boot for the built
 
 ### Setup
 
-The same segatools setup as `billboard.exe` (run one viewer at a time). Put `sgb.exe` (and
-`border.png` / `intro.png` if you made them) in the game's `bin` folder and start it from
-`launch.bat`:
-
-```bat
-start "" sgb.exe
-...
-taskkill /f /im sgb.exe > nul 2>&1
-```
+Pick it with VIEWER in the menu, or `-viewer sgb`. Put `border.png` / `intro.png`, if you
+made them, next to `billboard.exe` in the game's `bin` folder.
 
 The screen stays off while the game loads. With the first LEDs that aren't all dark the CRT
 turns on (a line opening up to the full picture) and the boot animation, if there is one,
 plays with the real Super Game Boy's timing (7.4 s), then the billboard takes over. When the game closes it
 fades to black and is off again, so the next start boots again.
 
-It needs OpenGL 2.1, runs below normal priority, never takes focus and closes with a
-double-click, like `towers.exe`.
+### Menu
 
-### Menu and keys
-
-`Enter` opens the menu / accepts, arrows move (up / down) and change the value (left /
-right), `Right Shift` goes back (and closes it at the top). They work also while the game
-has focus (`-nohotkeys` turns that off). The menu has the colours, auto exposure,
-brightness, pixel aspect, background, the CRT look and its resolution, every CRT and
-composite effect and the boot animation. Changes are saved to `sgb.ini` next to `sgb.exe`
-when the menu closes; options on the command line override them.
+The menu has the colours, auto exposure, brightness, pixel aspect, border, background, the
+CRT look and its resolution, every CRT and composite effect and the boot animation.
 
 ### Options
 
-`sgb.exe -help` lists them.
+`billboard.exe -help sgb` lists them.
 
 | Option | Default | |
 |---|---|---|
-| `-monitor N`, `-list`, `-window` | | where, as for `billboard.exe` |
 | `-color X` | gbc | `green`, `gbc` or `lcd` |
 | `-noauto` / `-auto` | on | auto exposure |
-| `-gain F` | 10 | brightness, as for `billboard.exe` |
+| `-gain F` | 10 | brightness, as for the billboard viewer |
 | `-par` / `-square` | square | 8:7 SNES pixel aspect |
 | `-extend` / `-letterbox` | extend | fill the screen around the picture with the border's outer colour, or black |
 | `-nocrt` / `-crt` | on | the CRT and composite look (off: sharp pixels) |
 | `-res X` | lines | where the CRT runs: `native`, `quarter` (half width and height) or `lines` (the SNES's 224 lines, one scanline each, 240p) |
-| `-scan N` `-bleed N` `-ring N` `-crawl N` `-noise N` `-persist N` `-halo N` `-conv N` | 2 2 2 1 1 1 2 1 | as for `towers.exe` |
-| `-interlace N`, `-lsize N`, `-bloom F` | 1, 1, 0.4 | as for `towers.exe` (no interlace in `lines`) |
-| `-noboot` / `-boot` | on | the boot animation |
+| `-scan N` `-bleed N` `-ring N` `-crawl N` `-noise N` `-persist N` `-halo N` `-conv N` | 2 2 2 1 1 1 2 1 | as for the towers viewer |
+| `-interlace N`, `-lsize N`, `-bloom F` | 1, 1, 0.4 | as for the towers viewer (no interlace in `lines`) |
+| `-noboot` | on | no boot animation |
 | `-builtin` / `-fileborder` | file | the built-in border even if there's a `border.png` |
 | `-border FILE`, `-intro FILE` | next to the exe | other pictures |
-| `-fps N` | 60 | frame rate (vsynced) |
-| `-test` | | no game: one LED walks the LED order |
-| `-nohotkeys` | | no global keys |
 
 ## How it works
 
@@ -358,11 +344,15 @@ The game must never lose a frame, so:
 - the whole process runs at **below-normal priority**;
 - only the pipe reader thread is time-critical: it just drains and decodes, so segatools'
   pipe writer never waits on the viewer;
-- frames are rendered only when the LEDs change (about 17 updates/s at most), and only the
-  panel area is redrawn.
+- while the screen is black it only waits for LEDs;
+- the billboard viewer renders only when the LEDs change (about 17 updates/s at most), and
+  only the panel area is redrawn and uploaded;
+- the towers and sgb viewers draw on the GPU at 60 fps (vsynced); the CPU part is well
+  under 1 ms.
 
-At 1080p rendering takes about 0.7 ms (billboard) to 2 ms (fill) per update on an Apple M-series
-CPU, i.e. a few percent of one core; expect a few times that on older PCs.
+At 1080p the billboard viewer's rendering takes about 0.7 ms (billboard) to 2 ms (fill) per
+update on an Apple M-series CPU, i.e. a few percent of one core; expect a few times that on
+older PCs.
 
 Note: as long as a reader is connected, segatools' own pipe thread busy-loops on its LED mutex
 (`games/chuniio/pipeimpl.c`). That's in segatools, not in this viewer.
@@ -388,55 +378,44 @@ This builds into `out/`:
 
 | | |
 |---|---|
-| `billboard.exe` | the viewer |
+| `billboard.exe` | the viewer, all viewers in one |
 | `fakepipe.exe` | stands in for segatools' pipe (test pattern), to try the viewer without the game |
 | `test_decode` | decoder test, run by the build |
-| `render_rec` | renders frames from a recording into a PNG |
-| `bench` | renderer benchmark on a recording |
+| `bench` | billboard renderer benchmark on a recording |
+| `view_rec` | renders a recording through any viewer, with the same OpenGL code, to PNGs or raw video (macOS only) |
 | `macview` | macOS preview (macOS only) |
-
-`towers/build.sh` builds the towers viewer the same way (same `ZIG=` variable) into `out/`:
-
-| | |
-|---|---|
-| `towers.exe` | the towers viewer |
-| `tw_rec` | renders a recording through the same OpenGL renderer to PNGs or raw video (macOS only) |
-
-`sgb/build.sh` builds the Super Game Boy viewer the same way into `out/`:
-
-| | |
-|---|---|
-| `sgb.exe` | the Super Game Boy viewer |
-| `sgb_rec` | renders a recording through the same OpenGL renderer to PNGs or raw video (macOS only); `-border`, `-intro FILE START` and `-poweron T` for the pictures, boot and CRT power-on |
 
 Building on Windows works with the same zig commands:
 
 ```bat
-zig cc -target x86_64-windows-gnu -O2 -s -Wl,--subsystem,windows -o billboard.exe src\billboard.c -luser32 -lgdi32 -lshell32 -lws2_32
+zig cc -target x86_64-windows-gnu -O2 -s -Wl,--subsystem,windows -o billboard.exe src\main.c -luser32 -lgdi32 -lshell32 -lopengl32 -lgdiplus -lws2_32
 ```
 
 ### Source
 
 | File | |
 |---|---|
-| `src/billboard.c` | the Windows viewer (pipe reader, window, keys) |
+| `src/main.c` | `billboard.exe`: the viewers, help, picture loading |
+| `src/front_win.h` | the Windows side: pipe reader, monitors and window, keys, ini file, render thread, frame pacing |
+| `src/host.h` | runs the viewers: menu with VIEWER, switching, options, ini sections |
+| `src/viewer.h` | what a viewer is (init / menu / update / render / free) |
+| `src/menu.h` | the settings menu engine |
+| `src/crt_gl.h` | the shared OpenGL chain: composite video, persistence, bloom, CRT, power-on, menu drawing |
+| `src/power.h` | screen on / off and fade |
+| `src/bb_viewer.h` | the billboard viewer |
 | `src/decode.h` | packet decoder / encoder |
-| `src/render.h` | the renderer, options, presets and keys, shared by every frontend |
+| `src/render.h` | the billboard renderer, options, presets and keys (also used by macview) |
 | `src/fakepipe.c` | fake segatools pipe |
 | `src/test_decode.c` | decoder fuzz test |
-| `tools/` | macOS preview, recorder, PNG renderer, benchmark |
-| `towers/towers.c` | the towers viewer (pipe reader, window, OpenGL context, keys) |
+| `tools/` | macOS preview, recorder, recording renderer, benchmark |
 | `towers/towers.h` | the towers scene: field, radiating, camera, boot sequence, options |
-| `towers/tw_gl.h` | its OpenGL renderer, composite and CRT passes, menu drawing |
-| `towers/tw_menu.h` | the settings menu and `towers.ini` |
-| `towers/tw_rec.c` | recording renderer for macOS |
-| `sgb/sgb.c` | the Super Game Boy viewer (pipe reader, window, OpenGL context, keys, picture loading) |
-| `sgb/sgb.h` | the SNES picture: tiles, colours, auto exposure, border, boot timing, power on / off |
-| `sgb/sgb_gl.h` | its OpenGL renderer, composite and CRT passes, CRT power-on, menu drawing |
-| `sgb/sgb_menu.h` | the settings menu and `sgb.ini` |
-| `sgb/sgb_rec.c` | recording renderer for macOS |
+| `towers/tw_gl.h` | its OpenGL drawing (haze, towers, lights) |
+| `towers/tw_viewer.h` | the towers viewer: menu, keys |
+| `sgb/sgb.h` | the SNES picture: tiles, colours, auto exposure, border, boot timing |
+| `sgb/sgb_gl.h` | its OpenGL drawing (picture, placement) |
+| `sgb/sgb_viewer.h` | the Super Game Boy viewer: menu, picture files |
 | `sgb/make_assets.py` | cuts `border.png` and `intro.png` out of the sprite sheet |
-| `sgb/border_chuni.png` | the SEGA CHUNITHM X-Verse-X parody border, built into `sgb.exe` |
+| `sgb/border_chuni.png` | the SEGA CHUNITHM X-Verse-X parody border, built into the exe |
 | `sgb/border_chuni.h` | the same, as data for the exe (made by `sgb/embed_border.py`) |
 
 ## Developing without the cab
@@ -449,25 +428,27 @@ out/macview                           # live preview on udp/47620 (same renderer
 tools/udprec.py rec/session.bin       # record frames to a file
 out/macview -replay rec/session.bin   # replay a recording, looping
 tools/udpview.py                      # terminal preview, no build needed
-out/render_rec rec/session.bin out.png 300 420 -preset fill 484 694   # PNG of chosen moments
 ```
 
 macview takes the same look options and keys as the exe, plus `-from S` / `-to S` (replay
 range), space (pause), left / right (seek 10 s, shift: 60 s) and `-snap FILE.png` (saves the
 rendered frame about once a second).
 
-For the towers viewer, `tw_rec` renders the same recordings with the same OpenGL code:
+`view_rec` renders the same recordings through any viewer with the exe's own OpenGL code:
 
 ```sh
-out/tw_rec rec/session.bin out.png 1920 1080 480 540     # PNG contact sheet of moments
-out/tw_rec rec/session.bin - 1920 1080 -video 440 470 30 | \
+out/view_rec rec/session.bin out.png 1920 1080 -preset fill 484 694     # billboard, chosen moments
+out/view_rec rec/session.bin out.png 1920 1080 -viewer towers 480 540   # PNG contact sheet
+out/view_rec rec/session.bin - 1920 1080 -viewer towers -video 440 470 30 | \
     ffmpeg -f rawvideo -pix_fmt bgr0 -s 1920x1080 -r 30 -i - out.mp4
-out/tw_rec rec/session.bin - 1920 1080 -connect 3 -video 0 15 30 | ...   # black, boot, live
-out/tw_rec rec/session.bin out.png 1920 1080 -keys enter,down,enter 480    # with the menu open
-out/tw_rec rec/session.bin - 1920 1080 -bench 450 300    # frame time
+out/view_rec rec/session.bin - 1920 1080 -viewer towers -connect 3 -video 0 15 30 | ...   # black, power-on, boot, live
+out/view_rec rec/session.bin out.png 1920 1080 -viewer sgb -keys enter,down 480   # with the menu open
+out/view_rec rec/session.bin - 1920 1080 -viewer towers -keyat 442 enter,right -video 440 450 30 | ...  # switch viewers
+out/view_rec rec/session.bin - 1920 1080 -viewer towers -bench 450 300   # frame time
 ```
 
-It takes the same options as `towers.exe`.
+It takes the same options as the exe, plus `-poweron T` (the CRT power-on at time T),
+`-intro FILE START` and `-crop` for the sgb viewer.
 
 A recording is a series of packets: float64 little-endian Unix time, uint16 little-endian
 length, then the packet (`board`, RGB bytes).

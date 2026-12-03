@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cuts border.png and intro.png for sgb.exe out of the Super Game Boy sprite sheet
+"""Cuts border.png and intro.png for the sgb viewer out of the Super Game Boy sprite sheet
 "Border #02 & #03, and Intro (NTSC)" (830 x 2328 pixels). The pictures are Nintendo's, so
 they are not in this repo: look for that sheet yourself and run
 
@@ -11,7 +11,7 @@ intro.png   the boot animation for sgb.h's built-in timing, 59 pictures of 256 x
             52 boot frames; the 6 border frames where "Super" fades in
 
 --parody uses sgb/border_chuni.png (SEGA CHUNITHM X-Verse-X) instead, the border built into
-sgb.exe: border.png is a copy of it (not needed next to sgb.exe), and intro.png gets its
+billboard.exe: border.png is a copy of it (not needed next to billboard.exe), and intro.png gets its
 logo strip, without X-Verse-X during the boot and fading it
 in at the end, at the same levels as the original "Super".
 
