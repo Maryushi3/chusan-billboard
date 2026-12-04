@@ -44,7 +44,23 @@ custom controller DLL, that DLL replaces it and there is no billboard data.
 ### 2. Install
 
 Download `billboard.exe` from the [releases](../../releases) and put it in the game's `bin`
-folder, next to `launch.bat`.
+folder, next to `launch.bat`. That's all the billboard and towers viewers need.
+
+The sgb viewer's original border and boot animation and the xp viewer's pictures are
+Nintendo's and Microsoft's, so they're not included: you make them once yourself, from your
+own copies, with the scripts in this repo (clone it or take a release's source zip). They
+need Python 3 with Pillow and numpy (`pip install pillow numpy`):
+
+```sh
+python3 sgb/make_assets.py "SHEET.png" out/          # sgb: border.png, intro.png
+python3 xp/make_assets.py "WINXP.iso" out/ --bliss   # xp: xp.png, bliss.jpg
+```
+
+Then copy those files from `out/` next to `billboard.exe`. Where to find the sprite sheet
+and the XP CD (and a bigger Bliss): [the border and the boot
+animation](#the-border-and-the-boot-animation) and [the Windows XP viewer's
+setup](#setup-2). Without them, sgb shows its built-in parody border without a boot animation, and xp just
+Paint's canvas on the wallpaper (or XP's plain blue).
 
 ### 3. Start it with the game
 
