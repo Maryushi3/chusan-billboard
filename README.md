@@ -551,6 +551,70 @@ tools have no exe folder).
 A recording is a series of packets: float64 little-endian Unix time, uint16 little-endian
 length, then the packet (`board`, RGB bytes).
 
+### Recording a session from the game
+
+1. On the machine that records (any PC with Python 3, or the cab PC itself), start the
+   recorder (from the repo folder, after making a `rec` folder: it's not in the repo). It
+   listens on UDP port 47620 (allow it through the firewall if asked) and appends to the
+   file, so use a new file for each session:
+
+   ```sh
+   python3 tools/udprec.py rec/session.bin
+   ```
+
+2. On the cab, add `-udp` to the viewer's line in `launch.bat`, with the recording
+   machine's address (`127.0.0.1` if it's the cab PC itself):
+
+   ```bat
+   start "" billboard.exe -udp 192.168.1.50:47620
+   ```
+
+3. Start the game and play. Every 2 s the recorder prints how many packets it got per
+   board; if they stay at 0, check the address and the firewall.
+4. Stop the recorder with Ctrl+C. Take `-udp` out of `launch.bat` again when you're done.
+
+The file grows about 0.5 MB a minute. In `view_rec`, times are seconds since its first
+packet.
+
+## Writing a viewer
+
+A viewer is one C header that defines a `const struct viewer` (`src/viewer.h` documents
+every field). Good ones to start from: `src/bb_viewer.h` (a CPU picture, redrawn only when
+the LEDs change) and `sgb/sgb_viewer.h` or `towers/tw_viewer.h` (drawn on the GPU at 60 fps).
+
+1. Put it in its own folder, e.g. `mine/mine_viewer.h`, defining `vw_mine`.
+2. Add it to the `viewers[]` lists in `src/main.c` and `tools/view_rec.c` (that order is the
+   VIEWER menu's). If it has its own clocks (a boot animation), set them in view_rec's
+   `set_clocks` so stills and videos can jump to any moment.
+3. Give it a section in this README and its files in the Source table.
+
+Things to know:
+
+- **Config**: a plain struct with its defaults, holding a `struct render_cfg` (the LED
+  wiring and the brightness; `grid_off` says where). `render_parse_opt` takes the shared
+  options, `render_led_pos` gives each LED's place in the grid. The LED values are dim (see
+  [Brightness](#brightness)): multiply them by the gain.
+- **Menu and ini** come for free: each `menu_item` names its ini key and its config field.
+  Write labels in capitals: the menu font has only A–Z, 0–9 and `-.,<>:/+%()?!=`. Text
+  settings the menu can't hold go through `ini_load` / `ini_save`.
+- **`init` runs for every viewer** at start, not just the chosen one, so only `svc->warn`
+  about missing files when the user asked for them (e.g. with an option).
+- **Power**: use `src/power.h` (`power_tick` in `update`, black while `off`, fading out with
+  `fade`); `power_off` turns the screen black at once.
+- **Performance**: the game must never lose a frame. Return `VW_IDLE` from `update` when
+  nothing moves and `VW_NOSWAP` when the picture on screen is still right; redraw and upload
+  only what changed. OpenGL 2.1 only; `src/crt_gl.h` has the shared CRT chain for the CRT
+  look.
+- **No OS calls** in the viewer: the same header builds into `billboard.exe` and `view_rec`.
+  Files come through `svc` (`svc->dir` is the exe's folder, `svc->read_picture` reads PNG,
+  BMP, GIF or JPEG).
+- **Copyrighted pictures** never go in the repo or the exe: read them from next to the exe,
+  made by a `make_assets.py` from the user's own copy, like sgb and xp do.
+
+To try it: on Windows, `fakepipe.exe` and `billboard.exe -window -viewer mine`; on macOS,
+`view_rec` renders a recording through it (see above). Recordings (`rec/`) aren't in the
+repo: record your own (see [Recording a session from the game](#recording-a-session-from-the-game)).
+
 ## License
 
 [Unlicense](LICENSE): public domain, do whatever you like with it.
