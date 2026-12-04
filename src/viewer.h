@@ -59,4 +59,8 @@ struct viewer {
     int (*render)(void *st, struct crt *g, int W, int H, unsigned target); /* 0 with g->err */
     void (*describe)(void *st, char *buf, size_t n);         /* -window title (NULL = none) */
     void (*free)(void *st, struct crt *g);                   /* g = NULL: no GL objects made */
+    /* ini lines the menu doesn't have (text settings): load 1 if it was one; save writes them
+     * (NULL = none) */
+    int (*ini_load)(void *cfg, const char *key, const char *val);
+    void (*ini_save)(FILE *f, const void *cfg);
 };

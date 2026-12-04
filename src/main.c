@@ -3,6 +3,7 @@
  *   billboard   the LEDs as glowing tiles, like the cab's billboard (src/bb_viewer.h)
  *   towers      a field of towers in a dark blue void (towers/tw_viewer.h)
  *   sgb         a Game Boy screen in a Super Game Boy border (sgb/sgb_viewer.h)
+ *   xp          a Windows XP desktop, the LEDs in Notepad or Paint (xp/xp_viewer.h)
  *
  * Reads \\.\pipe\chuni_led from segatools' stock chuniio ([led] cabLedOutputPipe=1). The
  * screen stays black until the first LED frame that isn't all dark, then the viewer powers
@@ -12,8 +13,8 @@
  * the ini are src/host.h; drawing is OpenGL 2.1 (src/crt_gl.h). Settings are saved in
  * billboard.ini next to the exe (the command line overrides them); an old towers.ini or
  * sgb.ini next to it is read once if billboard.ini has no section for it yet.
- * The Super Game Boy pictures (border.png, intro.png) are never part of the exe: they are
- * read from next to it. */
+ * The Super Game Boy pictures (border.png, intro.png) and the Windows XP ones (xp.png,
+ * bliss.jpg) are never part of the exe: they are read from next to it. */
 
 #include "front_win.h"
 #include "host.h"
@@ -21,8 +22,9 @@
 #include "bb_viewer.h"
 #include "../towers/tw_viewer.h"
 #include "../sgb/sgb_viewer.h"
+#include "../xp/xp_viewer.h"
 
-static const struct viewer *const viewers[] = {&vw_billboard, &vw_towers, &vw_sgb};
+static const struct viewer *const viewers[] = {&vw_billboard, &vw_towers, &vw_sgb, &vw_xp};
 #define NVIEWERS ((int)(sizeof viewers / sizeof viewers[0]))
 
 static struct host host;
@@ -65,7 +67,7 @@ static const char help_head[] =
     "sends its first LEDs, then the viewer powers on.\n"
     "\n"
     "VIEWER\n"
-    "  -viewer NAME\tbillboard (default), towers or sgb; also in the menu\n"
+    "  -viewer NAME\tbillboard (default), towers, sgb or xp; also in\n\t\tthe menu\n"
     "  -help NAME\ta viewer's own options\n"
     "\n"
     "WHERE\n"

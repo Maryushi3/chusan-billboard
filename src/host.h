@@ -123,8 +123,9 @@ static inline void host_load_ini(struct host *h, FILE *f, FILE *(*open_old)(cons
             int i = host_find(h, eq + 1);
             if (i >= 0)
                 h->cur = h->want = i;
-        } else if (sec >= 0)
-            menu_load_line(h->v[sec]->pages, h->v[sec]->npages, h->cfg[sec], line, eq + 1);
+        } else if (sec >= 0 && !menu_load_line(h->v[sec]->pages, h->v[sec]->npages, h->cfg[sec], line, eq + 1) &&
+                   h->v[sec]->ini_load)
+            h->v[sec]->ini_load(h->cfg[sec], line, eq + 1);
     }
     for (int i = 0; i < h->n; i++) {
         FILE *o = !seen[i] && open_old ? open_old(h->v[i]->name) : NULL;
@@ -152,6 +153,8 @@ static inline void host_save_ini(const struct host *h, FILE *f, const char *exe)
     for (int i = 0; i < h->n; i++) {
         fprintf(f, "\n[%s]\n", h->v[i]->name);
         menu_save(f, h->v[i]->pages, h->v[i]->npages, h->cfg[i]);
+        if (h->v[i]->ini_save)
+            h->v[i]->ini_save(f, h->cfg[i]);
     }
 }
 

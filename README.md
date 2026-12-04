@@ -15,8 +15,10 @@ already streams out of the game and draws it as a 10 × 11 LED grid.
   - **sgb**: as if a Super Game Boy were running the billboard: the LEDs on the Game Boy
     screen inside the SGB border, through the same CRT. See
     [the Super Game Boy viewer](#the-super-game-boy-viewer).
+  - **xp**: a Windows XP desktop on Bliss with the LEDs in Notepad (as text art) or in
+    Paint (drawn on the canvas). See [the Windows XP viewer](#the-windows-xp-viewer).
 
-Not affiliated with SEGA, Sony or Nintendo. You need your own working chusan setup with segatools.
+Not affiliated with SEGA, Sony, Nintendo or Microsoft. You need your own working chusan setup with segatools.
 
 The code was written with an LLM (Claude).
 
@@ -77,14 +79,14 @@ billboard.exe [options]
 
 Started without options from Explorer (double-clicked) it shows the help and asks whether to
 start with the defaults; from `launch.bat` it starts right away. `-help` (also `--help`,
-`-h`, `/?`) only shows the help; `-help towers` (or `sgb`, `billboard`) shows that viewer's
+`-h`, `/?`) only shows the help; `-help towers` (or `sgb`, `xp`, `billboard`) shows that viewer's
 options.
 
 ### Viewer and menu
 
 | Option | |
 |---|---|
-| `-viewer NAME` | `billboard` (default), `towers` or `sgb` |
+| `-viewer NAME` | `billboard` (default), `towers`, `sgb` or `xp` |
 
 **The menu**: `Enter` opens it / accepts, arrows move (up / down) and change the value
 (left / right), `Right Shift` goes back (and closes it at the top). Its first row, VIEWER,
@@ -316,6 +318,93 @@ CRT look and its resolution, every CRT and composite effect and the boot animati
 | `-builtin` / `-fileborder` | file | the built-in border even if there's a `border.png` |
 | `-border FILE`, `-intro FILE` | next to the exe | other pictures |
 
+## The Windows XP viewer
+
+A Windows XP desktop with one window showing the billboard: **Notepad** with the LEDs as
+text art (two characters by two lines per LED, in block characters `░▒▓█` or plain ASCII
+` .:-=+*#%@`, by how light each LED looks; for the blocks, the one whose ink looks as dark
+as the LED looks bright), or **Paint** with each LED drawn on the canvas in its colour,
+aliased the way Paint draws: ellipses, or the billboard viewer's shapes (billboard pills,
+square, fill, their flat versions, dots; fill takes Paint's whole workspace), on a black or
+white canvas. The canvas (or Notepad's text) is in the middle of the screen, or the window
+is (CENTRE).
+Bliss behind it, the taskbar with the window's button and a running clock, the Recycle Bin.
+
+When the game starts it **boots like XP** (BOOT ANIMATION): the boot screen with its running
+bar, the Welcome screen with the account (picked, "loading your personal settings"), the big
+"Welcome", a second of the desktop with just the taskbar and the Recycle Bin, then the
+window, all in BOOT LENGTH seconds (5 by default, 2 to 30). When the game goes away it logs
+off, saves the settings and shuts down, in half that time; if the game comes back meanwhile,
+it's back on the desktop. The account is Administrator with the chess picture unless you say
+otherwise: the name with `-user NAME` or `user=NAME` in billboard.ini's `[xp]` section
+(letters A–Z, Polish ones, digits and punctuation; a long name gets "..." like on XP), the
+picture with `-picture` or USER PICTURE in the menu (any of XP's 23 plus the guest's, or
+RANDOM: a new one each boot). With BOOT ANIMATION off, it fades in and out like the other
+viewers.
+
+Everything is drawn from XP's own files the way XP draws it: the Luna theme's bitmaps with
+the sizing rules from its `NormalBlue.ini`, XP's fonts without smoothing, and the layout
+checked pixel by pixel against native XP screenshots (the boot screen, the Welcome screen and
+the shutdown screen too). SCALE:
+
+- **2X**: the desktop at half the screen's size, scaled up with sharp pixels (a 960 × 540
+  desktop on a 1080p screen)
+- **1X BIG WINDOW**: the desktop at the screen's size, the window's contents twice as big
+  (Notepad's font, Paint's canvas): only XP itself gets smaller
+- **1X**: everything at the screen's size
+
+Where the window doesn't fit, it takes the next one down (2X needs about 1000 lines for
+Paint).
+
+### Setup
+
+The pictures are Microsoft's, so they're not in this repo or the exe: you make them from
+your own Windows XP CD (an `.iso` works, or a folder with the files, from the CD's `I386`
+or from an installed XP). XP CD images can be found at [winiso.pl](https://winiso.pl); this
+was made and tested with the Polish Windows XP Professional SP3 one.
+
+```sh
+python3 xp/make_assets.py "WINXP.iso" out/ --bliss
+```
+
+(needs Pillow and numpy; on macOS and Windows 10+ `tar` expands the CD's compressed files)
+and put `xp.png`, plus a wallpaper as `bliss.jpg`, next to `billboard.exe`. `--bliss` writes
+the CD's own 800 × 600 Bliss; a bigger one (e.g. a 3840 × 2160 one: find it yourself ;) as
+JPEG or PNG) looks better, especially at 1X: it only costs a moment when the viewer starts
+or the scale changes. The texts (window titles, menus, "Start", the Recycle Bin, the clock's
+format) come from the files, so a Polish XP gives a Polish desktop, an English one an
+English desktop. The boot needs a `xp.png` made with this version of the script (an older
+one just fades in).
+
+Without `xp.png` there's only the wallpaper (or XP's plain blue) with Paint's canvas on it.
+
+### Keys and menu
+
+`0` switches Notepad / Paint, `9` the next text style (Notepad) or shape (Paint); both are
+saved right away. The menu has the window, the text style, the shapes, the canvas, the
+scale, what's centred, the brightness, the boot animation, its length and the account's
+picture.
+
+### Options
+
+`billboard.exe -help xp` lists them.
+
+| Option | Default | |
+|---|---|---|
+| `-app X` | notepad | `notepad` or `paint` |
+| `-text X` | blocks | Notepad: `blocks` or `ascii` |
+| `-shape X` | ellipse | Paint: `ellipse`, `billboard`, `square`, `fill`, `billboard-flat`, `square-flat`, `fill-flat`, `dots` |
+| `-canvas X` | black | Paint: `black` or `white` |
+| `-scale X` | 2 | `2`, `1big` (1X BIG WINDOW) or `1` |
+| `-centre X` | contents | `contents` (the canvas / text in the middle) or `window` |
+| `-gain F` | 10 | brightness, as for the billboard viewer |
+| `-xp DIR` | next to the exe | the folder with `xp.png` and `bliss.jpg` |
+| `-clock HH:MM` | the real time | a fixed time on the clock |
+| `-noboot` | boot | no XP boot and shutdown screens: fade in and out |
+| `-bootlen S` | 5 | the boot's length in seconds (2 to 30); the shutdown takes half |
+| `-user NAME` | Administrator | the account's name (also `user=NAME` in the ini) |
+| `-picture X` | chess | the account's picture: `random`, `airplane`, `astronaut`, `beach`, `butterfly`, `car`, `cat`, `chess`, `dirtbike`, `dog`, `drip`, `duck`, `fish`, `frog`, `guitar`, `horses`, `kick`, `liftoff`, `palmtree`, `pinkflower`, `redflower`, `skater`, `snowflake`, `soccer`, `guest` |
+
 ## How it works
 
 segatools emulates the cab's 15093-06 LED boards and, with `cabLedOutputPipe=1`, writes their
@@ -348,7 +437,10 @@ The game must never lose a frame, so:
 - the billboard viewer renders only when the LEDs change (about 17 updates/s at most), and
   only the panel area is redrawn and uploaded;
 - the towers and sgb viewers draw on the GPU at 60 fps (vsynced); the CPU part is well
-  under 1 ms.
+  under 1 ms;
+- the xp viewer, like the billboard one, draws only what changed (the window's contents
+  when the LEDs change, the clock once a minute) and uploads just that: about 0.4 ms per
+  update at 1080p on an Apple M-series CPU.
 
 At 1080p the billboard viewer's rendering takes about 0.7 ms (billboard) to 2 ms (fill) per
 update on an Apple M-series CPU, i.e. a few percent of one core; expect a few times that on
@@ -417,6 +509,8 @@ zig cc -target x86_64-windows-gnu -O2 -s -Wl,--subsystem,windows -o billboard.ex
 | `sgb/make_assets.py` | cuts `border.png` and `intro.png` out of the sprite sheet |
 | `sgb/border_chuni.png` | the SEGA CHUNITHM X-Verse-X parody border, built into the exe |
 | `sgb/border_chuni.h` | the same, as data for the exe (made by `sgb/embed_border.py`) |
+| `xp/xp_viewer.h` | the Windows XP viewer: the desktop from `xp.png`, Notepad's text, Paint's shapes, the clock, booting and shutting down |
+| `xp/make_assets.py` | makes `xp.png` from a Windows XP CD: the Luna theme, fonts, icons, texts, the boot and Welcome screens, the account pictures |
 
 ## Developing without the cab
 
@@ -444,11 +538,15 @@ out/view_rec rec/session.bin - 1920 1080 -viewer towers -video 440 470 30 | \
 out/view_rec rec/session.bin - 1920 1080 -viewer towers -connect 3 -video 0 15 30 | ...   # black, power-on, boot, live
 out/view_rec rec/session.bin out.png 1920 1080 -viewer sgb -keys enter,down 480   # with the menu open
 out/view_rec rec/session.bin - 1920 1080 -viewer towers -keyat 442 enter,right -video 440 450 30 | ...  # switch viewers
+out/view_rec rec/session.bin out.png 1920 1080 -viewer xp -xp out -clock 21:37 -app paint 484
+out/view_rec rec/session.bin - 1920 1080 -viewer xp -xp out -connect 1 -poweroff 20 -video 0 25 30 | ...  # boot, shutdown
 out/view_rec rec/session.bin - 1920 1080 -viewer towers -bench 450 300   # frame time
 ```
 
-It takes the same options as the exe, plus `-poweron T` (the CRT power-on at time T),
-`-intro FILE START` and `-crop` for the sgb viewer.
+It takes the same options as the exe, plus `-poweron T` (the CRT power-on or xp's boot at
+time T), `-poweroff T` (the game goes away at time T: xp shuts down),
+`-intro FILE START` and `-crop` for the sgb viewer. The xp viewer needs `-xp DIR` here (the
+tools have no exe folder).
 
 A recording is a series of packets: float64 little-endian Unix time, uint16 little-endian
 length, then the packet (`board`, RGB bytes).

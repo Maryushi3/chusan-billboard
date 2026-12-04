@@ -12,7 +12,8 @@
  *   -keyat T LIST  (video) the same at time T, e.g. to switch viewers
  *   -connect S     (video) start with the screen off, like the exe; the game's LEDs
  *                  "arrive" S seconds in
- *   -poweron T     the screen turned on at time T (the CRT power-on)
+ *   -poweron T     the screen turned on at time T (the CRT power-on, xp's boot)
+ *   -poweroff T    the game goes away at time T (xp: shutting down)
  *   -intro FILE START   sgb: boot animation (256x224 pictures stacked), starting at START
  *   -crop          sgb: save the picture's rectangle only (no black around it)
  * T = seconds since the first packet. Each moment of a contact sheet starts afresh 2 s
@@ -34,8 +35,9 @@
 #include "../src/bb_viewer.h"
 #include "../sgb/sgb_viewer.h"
 #include "../towers/tw_viewer.h"
+#include "../xp/xp_viewer.h"
 
-static const struct viewer *const viewers[] = {&vw_billboard, &vw_towers, &vw_sgb};
+static const struct viewer *const viewers[] = {&vw_billboard, &vw_towers, &vw_sgb, &vw_xp};
 #define NVIEWERS ((int)(sizeof viewers / sizeof viewers[0]))
 
 static struct host host;
@@ -254,7 +256,7 @@ static int press(const char *list)
 
 /* ---- the viewers' own clocks ---- */
 
-static double intro_at = 0, power_at = -1e9;
+static double intro_at = 0, power_at = -1e9, off_at = 1e9;
 
 /* the boot animation and the CRT power-on as if they had started at intro_at / power_at,
  * seen from time t */
@@ -267,13 +269,18 @@ static void set_clocks(double t)
         s->s.pw.on_t = (float)(t - power_at);
     } else if (v == &vw_towers)
         ((struct tw_view *)host.st[host.cur])->on_t = (float)(t - power_at);
+    else if (v == &vw_xp) {
+        struct xp_view *x = (struct xp_view *)host.st[host.cur];
+        x->pw.on_t = (float)(t - power_at);
+        x->shut_t = t >= off_at ? (float)(t - off_at) : -1;
+    }
 }
 
 int main(int argc, char **argv)
 {
     if (argc < 6) {
         fprintf(stderr, "usage: view_rec REC OUT.png|- W H [-viewer NAME] [opts] [-keys LIST] [-keyat T LIST] "
-                        "[-connect S] [-poweron T] [-intro FILE START] [-crop] [-cols N] [-video FROM TO FPS] "
+                        "[-connect S] [-poweron T] [-poweroff T] [-intro FILE START] [-crop] [-cols N] [-video FROM TO FPS] "
                         "[-bench FROM N] T1 [T2 ...]\n");
         return 2;
     }
@@ -304,6 +311,7 @@ int main(int argc, char **argv)
         }
         if (!strcmp(a, "-connect") && v) { connect = atof(v); i++; continue; }
         if (!strcmp(a, "-poweron") && v) { power_at = atof(v); i++; continue; }
+        if (!strcmp(a, "-poweroff") && v) { off_at = atof(v); i++; continue; }
         if (!strcmp(a, "-crop")) { crop = 1; continue; }
         if (!strcmp(a, "-bench") && i + 2 < argc) { vfrom = atof(v); bench = atoi(argv[i + 2]); i += 2; continue; }
         if (!strcmp(a, "-video") && i + 3 < argc) {
@@ -367,7 +375,7 @@ int main(int argc, char **argv)
                     if (!press(keyat[k].keys))
                         return 2;
                 }
-            int live = connect < 0 || t - vfrom >= connect;
+            int live = (connect < 0 || t - vfrom >= connect) && t < off_at;
             check(host_frame(&host, cur[0], cur[1], live, (float)t, (float)step, fw, fh, out_fbo));
             read_out(fw, fh, frame);
             fwrite(frame, 4, (size_t)fw * fh, stdout);
@@ -393,7 +401,7 @@ int main(int argc, char **argv)
         set_clocks(T - 2);
         for (double t = T - 2; t <= T; t += 1 / 60.0) {
             seek(t);
-            int f = host_update(&host, cur[0], cur[1], 1, (float)(few ? t : T), 1 / 60.0f);
+            int f = host_update(&host, cur[0], cur[1], t < off_at, (float)(few ? t : T), 1 / 60.0f);
             if (few && t > T - 0.2)
                 check(host_render(&host, f, fw, fh, out_fbo));
         }
